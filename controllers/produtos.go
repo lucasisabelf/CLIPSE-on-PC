@@ -34,78 +34,64 @@ func Delete(w http.ResponseWriter, r *http.Request) {
 	temp.ExecuteTemplate(w, "Delete", todosOsProdutos)
 }
 
+type productForm struct {
+	descricao string
+	preco     float64
+	codigo    int
+	venda     int
+	validade  int
+}
+
+func parseProductForm(r *http.Request) (productForm, bool) {
+	var f productForm
+	var err error
+	f.descricao = strings.ToUpper(r.FormValue("descricao"))
+	f.preco, err = strconv.ParseFloat(r.FormValue("preco"), 64)
+	if err != nil {
+		log.Println("Erro na conversão do preço:", err)
+		return f, false
+	}
+	f.venda, err = strconv.Atoi(r.FormValue("venda-select"))
+	if err != nil {
+		log.Println("Erro na conversão da venda:", err)
+		return f, false
+	}
+	f.codigo, err = strconv.Atoi(r.FormValue("codigo"))
+	if err != nil {
+		log.Println("Erro na conversão do código:", err)
+		return f, false
+	}
+	f.validade, err = strconv.Atoi(r.FormValue("validade"))
+	if err != nil {
+		log.Println("Erro na conversão da validade:", err)
+		return f, false
+	}
+	return f, true
+}
+
 func Insert(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		formCod := r.FormValue("codigo")
-		descricao := strings.ToUpper(r.FormValue("descricao"))
-		formPreco := r.FormValue("preco")
-		formVenda := r.FormValue("venda-select")
-		formValidade := r.FormValue("validade")
-
-		preco, err := strconv.ParseFloat(formPreco, 64)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
+		f, ok := parseProductForm(r)
+		if ok {
+			models.CriaNovoProduto(f.descricao, f.preco, f.codigo, f.venda, f.validade)
 		}
-
-		venda, err := strconv.Atoi(formVenda)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
-		} else {
-			fmt.Println(venda)
-		}
-
-		codigo, err := strconv.Atoi(formCod)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		validade, err := strconv.Atoi(formValidade)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		models.CriaNovoProduto(descricao, preco, codigo, venda, validade)
 	}
 	http.Redirect(w, r, "/", http.StatusMovedPermanently)
 }
 
 func Edit(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		formCod := r.FormValue("codigo")
-		descricao := strings.ToUpper(r.FormValue("descricao"))
-		formPreco := r.FormValue("preco")
-		formVenda := r.FormValue("venda-select")
-		formValidade := r.FormValue("validade")
-
-		preco, err := strconv.ParseFloat(formPreco, 64)
-		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
+		f, ok := parseProductForm(r)
+		if !ok {
+			http.Redirect(w, r, "/", http.StatusMovedPermanently)
+			return
 		}
-
-		venda, err := strconv.Atoi(formVenda)
+		pluExist, err := models.ExisteProduto(f.codigo)
 		if err != nil {
-			log.Println("Erro na conversão do preço:", err)
-		} else {
-			fmt.Println(venda)
+			log.Println("Erro ao verificar produto:", err)
 		}
-
-		codigo, err := strconv.Atoi(formCod)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		validade, err := strconv.Atoi(formValidade)
-		if err != nil {
-			log.Println("Erro na conversão do quantidade:", err)
-		}
-
-		pluExist, err := models.ExisteProduto(codigo)
-		if err != nil {
-			fmt.Println(err)
-		}
-
 		if pluExist {
-			models.EditProduct(descricao, preco, codigo, venda, validade, "user")
+			models.EditProduct(f.descricao, f.preco, f.codigo, f.venda, f.validade, "user")
 		}
 	}
 	http.Redirect(w, r, "/", http.StatusMovedPermanently)
@@ -113,19 +99,15 @@ func Edit(w http.ResponseWriter, r *http.Request) {
 
 func Drop(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "POST" {
-		fmt.Println("Teste")
 		for i := 0; i <= 200; i++ {
-			formName := fmt.Sprintf("plu%d", i)
-			formCod := r.FormValue(formName)
+			formCod := r.FormValue(fmt.Sprintf("plu%d", i))
 			if formCod != "" {
 				codigo, err := strconv.Atoi(formCod)
 				if err != nil {
-					log.Println("Erro na conversão do quantidade:", err)
+					log.Println("Erro na conversão do código:", err)
+					continue
 				}
-				fmt.Println(formCod)
 				models.DeletProduct(codigo)
-			} else {
-				fmt.Println("Nada: ", formName)
 			}
 		}
 	}
